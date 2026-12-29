@@ -2077,11 +2077,51 @@ class TestDraft201909Validator(ValidatorTestMixin, TestCase):
     valid: tuple[dict, dict] = ({}, {})
     invalid = {"type": "integer"}, "foo"
 
+    def test_contains_does_not_evaluate_unevaluated_items(self):
+        schema = {
+            "items": [{"type": "string"}, {"type": "string"}],
+            "contains": {"type": "string", "minLength": 3},
+            "unevaluatedItems": False,
+        }
+        validator = self.Validator(schema)
+        self.assertTrue(validator.is_valid(["a", "long"]))
+        self.assertFalse(validator.is_valid(["a", "b", "ccc"]))
+
+    def test_contains_does_not_skip_unevaluated_items_schema(self):
+        schema = {
+            "contains": {"type": "integer"},
+            "unevaluatedItems": {"minimum": 10},
+        }
+        validator = self.Validator(schema)
+        self.assertTrue(validator.is_valid([11, 12]))
+        self.assertFalse(validator.is_valid([1, 12]))
+
+    def test_nested_contains_does_not_evaluate_unevaluated_items(self):
+        schema = {
+            "$defs": {"required_text": {"contains": {"type": "string"}}},
+            "items": [True],
+            "allOf": [{"$ref": "#/$defs/required_text"}],
+            "unevaluatedItems": False,
+        }
+        validator = self.Validator(schema)
+        self.assertTrue(validator.is_valid(["a"]))
+        self.assertFalse(validator.is_valid([1, "a"]))
+
 
 class TestDraft202012Validator(ValidatorTestMixin, TestCase):
     Validator = validators.Draft202012Validator
     valid: tuple[dict, dict] = ({}, {})
     invalid = {"type": "integer"}, "foo"
+
+    def test_contains_evaluates_unevaluated_items(self):
+        schema = {
+            "prefixItems": [{"type": "string"}, {"type": "string"}],
+            "contains": {"type": "string", "minLength": 3},
+            "unevaluatedItems": False,
+        }
+        validator = self.Validator(schema)
+        self.assertTrue(validator.is_valid(["a", "b", "ccc"]))
+        self.assertFalse(validator.is_valid(["a", "b", "cc"]))
 
 
 class TestLatestValidator(TestCase):
